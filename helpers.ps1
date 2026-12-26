@@ -1,11 +1,15 @@
 ﻿try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor 12288 }
 catch { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 }
+[Net.ServicePointManager]::MaxServicePointIdleTime = 2000
 
 $script:WsExe = "C:\Program Files\Windscribe\windscribe-cli.exe"
 $script:WinnersFile = Join-Path $PSScriptRoot "winners.json"
 
 function Invoke-WsCli {
     param([string[]]$ArgsList, [int]$TimeoutSec = 15)
+    if (-not (Test-Path $script:WsExe)) {
+        return @{ TimedOut = $false; ExitCode = -1; Output = ""; Error = "windscribe-cli.exe not found" }
+    }
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $script:WsExe
     $escaped = $ArgsList | ForEach-Object { if ($_ -match '\s') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } }
@@ -18,15 +22,26 @@ function Invoke-WsCli {
     $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8
     $p = New-Object System.Diagnostics.Process
     $p.StartInfo = $psi
-    [void]$p.Start()
-    $oTask = $p.StandardOutput.ReadToEndAsync()
-    $eTask = $p.StandardError.ReadToEndAsync()
-    if (-not $p.WaitForExit($TimeoutSec * 1000)) {
-        try { $p.Kill() } catch {}
-        return @{ TimedOut = $true; ExitCode = -1; Output = ""; Error = "Timeout" }
+    try {
+        [void]$p.Start()
+        $oTask = $p.StandardOutput.ReadToEndAsync()
+        $eTask = $p.StandardError.ReadToEndAsync()
+        if (-not $p.WaitForExit($TimeoutSec * 1000)) {
+            try { $p.Kill() } catch {}
+            return @{ TimedOut = $true; ExitCode = -1; Output = ""; Error = "Timeout" }
+        }
+        $p.WaitForExit()
+        return @{
+            TimedOut = $false
+            ExitCode = $p.ExitCode
+            Output   = $oTask.GetAwaiter().GetResult()
+            Error    = $eTask.GetAwaiter().GetResult()
+        }
+    } catch {
+        return @{ TimedOut = $false; ExitCode = -1; Output = ""; Error = $_.Exception.Message }
+    } finally {
+        if ($p) { try { $p.Dispose() } catch {} }
     }
-    $p.WaitForExit()
-    return @{ TimedOut = $false; ExitCode = $p.ExitCode; Output = $oTask.GetAwaiter().GetResult(); Error = $eTask.GetAwaiter().GetResult() }
 }
 
 function Get-WsStatus {
@@ -81,16 +96,21 @@ function Get-WsLocations {
 function Invoke-HttpProbe {
     param([string]$Url, [int]$TimeoutMs = 5500)
     $out = @{ reachable = $false; statusCode = 0; finalUrl = $Url; body = ""; cfChallenge = $false; err = "" }
+    $req = $null
+    $resp = $null
     try {
         $req = [System.Net.HttpWebRequest]::Create($Url)
         $req.Method = "GET"
         $req.Timeout = $TimeoutMs
         $req.ReadWriteTimeout = $TimeoutMs
+        $req.KeepAlive = $false
+        $req.ServicePoint.ConnectionLeaseTimeout = 0
         $req.AllowAutoRedirect = $true
         $req.MaximumAutomaticRedirections = 5
         $req.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
         $req.Accept = "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8"
         $req.Headers.Add("Accept-Language", "en-US,en;q=0.9")
+        $req.Headers.Add("Cache-Control", "no-cache")
 
         $resp = $req.GetResponse()
         $out.reachable = $true
@@ -98,10 +118,11 @@ function Invoke-HttpProbe {
         $out.finalUrl = $resp.ResponseUri.AbsoluteUri
         if ($resp.Headers["cf-mitigated"] -match 'challenge') { $out.cfChallenge = $true }
         $sr = New-Object System.IO.StreamReader($resp.GetResponseStream(), [System.Text.Encoding]::UTF8)
-        $buf = New-Object char[] 16384
-        $read = $sr.Read($buf, 0, $buf.Length)
-        if ($read -gt 0) { $out.body = New-Object string($buf, 0, $read) }
-        $sr.Close(); $resp.Close()
+        try {
+            $buf = New-Object char[] 16384
+            $read = $sr.Read($buf, 0, $buf.Length)
+            if ($read -gt 0) { $out.body = New-Object string($buf, 0, $read) }
+        } finally { $sr.Close() }
     } catch [System.Net.WebException] {
         $errResp = $_.Exception.Response
         if ($errResp -ne $null) {
@@ -122,6 +143,8 @@ function Invoke-HttpProbe {
         }
     } catch {
         $out.err = $_.Exception.Message
+    } finally {
+        if ($resp) { try { $resp.Close() } catch {} }
     }
     if ($out.body -match 'Just a moment|Attention Required!|cf-challenge|challenge-platform') {
         $out.cfChallenge = $true
@@ -131,7 +154,7 @@ function Invoke-HttpProbe {
 
 function Get-RealNetInfo {
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
-    $p = Invoke-HttpProbe -Url "http://ip-api.com/json/?fields=status,country,countryCode,city,query" -TimeoutMs 5000
+    $p = Invoke-HttpProbe -Url "http://ip-api.com/json/?fields=status,country,countryCode,city,query" -TimeoutMs 4500
     $sw.Stop()
     if ($p.reachable -and $p.statusCode -eq 200 -and $p.body) {
         try {
@@ -146,18 +169,110 @@ function Get-RealNetInfo {
         } catch {}
     }
     $sw.Restart()
-    $p2 = Invoke-HttpProbe -Url "https://api.ipify.org?format=text" -TimeoutMs 5000
+    $p2 = Invoke-HttpProbe -Url "https://api.ipify.org?format=text" -TimeoutMs 4500
     $sw.Stop()
     if ($p2.reachable -and $p2.statusCode -eq 200) {
         return @{ ok = $true; pingMs = [int]$sw.ElapsedMilliseconds; ip = $p2.body.Trim(); country = ""; countryCode = ""; city = "" }
     }
     $sw.Restart()
-    $p3 = Invoke-HttpProbe -Url "http://connectivitycheck.gstatic.com/generate_204" -TimeoutMs 4500
+    $p3 = Invoke-HttpProbe -Url "http://connectivitycheck.gstatic.com/generate_204" -TimeoutMs 4000
     $sw.Stop()
     if ($p3.reachable -and ($p3.statusCode -eq 204 -or $p3.statusCode -eq 200)) {
         return @{ ok = $true; pingMs = [int]$sw.ElapsedMilliseconds; ip = ""; country = ""; countryCode = ""; city = "" }
     }
     return @{ ok = $false; pingMs = 0; ip = ""; country = ""; countryCode = ""; city = "" }
+}
+
+function Test-DownloadSpeed {
+    param(
+        [int]$MaxBytes = 1048576,
+        [int]$MaxSec = 6,
+        [int]$ReadTimeoutMs = 3500
+    )
+    $urls = @(
+        "https://speed.cloudflare.com/__down?bytes=$MaxBytes",
+        "https://proof.ovh.net/files/1Mb.dat",
+        "https://cachefly.cachefly.net/1mb.test"
+    )
+    $lastErr = "Speed test failed"
+    foreach ($u in $urls) {
+        $req = $null
+        $resp = $null
+        $stream = $null
+        $totalBytes = 0
+        $aborted = $false
+        try {
+            $req = [System.Net.HttpWebRequest]::Create($u)
+            $req.Method = "GET"
+            $req.Timeout = 4500
+            $req.ReadWriteTimeout = $ReadTimeoutMs
+            $req.KeepAlive = $false
+            $req.ServicePoint.ConnectionLeaseTimeout = 0
+            $req.AllowAutoRedirect = $true
+            $req.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+            $req.Headers.Add("Cache-Control", "no-cache")
+
+            $ttfbSw = [System.Diagnostics.Stopwatch]::StartNew()
+            $resp = $req.GetResponse()
+            $ttfbSw.Stop()
+
+            $stream = $resp.GetResponseStream()
+            $stream.ReadTimeout = $ReadTimeoutMs
+            $buf = New-Object byte[] 32768
+            $dlSw = [System.Diagnostics.Stopwatch]::StartNew()
+            while ($totalBytes -lt $MaxBytes) {
+                $r = $stream.Read($buf, 0, $buf.Length)
+                if ($r -le 0) { break }
+                $totalBytes += $r
+                if ($dlSw.ElapsedMilliseconds -ge ($MaxSec * 1000)) {
+                    $aborted = $true
+                    break
+                }
+            }
+            $dlSw.Stop()
+
+            if ($totalBytes -ge 65536) {
+                $sec = [Math]::Max(0.15, $dlSw.Elapsed.TotalSeconds)
+                $mbps = [Math]::Round(($totalBytes * 8.0) / ($sec * 1000000.0), 2)
+                return @{
+                    ok         = $true
+                    stalled    = $false
+                    mbps       = $mbps
+                    bytes      = $totalBytes
+                    ttfbMs     = [int]$ttfbSw.ElapsedMilliseconds
+                    durationMs = [int]$dlSw.ElapsedMilliseconds
+                    err        = ""
+                }
+            } else {
+                $lastErr = "Too little data ($totalBytes B)"
+            }
+        } catch {
+            $lastErr = $_.Exception.Message
+        } finally {
+            if ($aborted -and $req) { try { $req.Abort() } catch {} }
+            if ($stream) { try { $stream.Close() } catch {} }
+            if ($resp) { try { $resp.Close() } catch {} }
+        }
+    }
+    return @{ ok = $false; stalled = $true; mbps = 0.0; bytes = 0; ttfbMs = 0; durationMs = 0; err = $lastErr }
+}
+
+function Test-TunnelStability {
+    param([int]$WaitMs = 2000)
+    Start-Sleep -Milliseconds $WaitMs
+    $st = Get-WsStatus
+    if (-not $st.connected) {
+        return @{ stable = $false; status = $st; reason = "VPN disconnected after initial check" }
+    }
+    $p1 = Invoke-HttpProbe -Url "http://connectivitycheck.gstatic.com/generate_204" -TimeoutMs 4000
+    if ($p1.reachable -and ($p1.statusCode -eq 204 -or $p1.statusCode -eq 200)) {
+        return @{ stable = $true; status = $st; reason = "Verified" }
+    }
+    $p2 = Invoke-HttpProbe -Url "https://api.ipify.org?format=text" -TimeoutMs 4000
+    if ($p2.reachable -and $p2.statusCode -eq 200) {
+        return @{ stable = $true; status = $st; reason = "Verified" }
+    }
+    return @{ stable = $false; status = $st; reason = "Tunnel stalled after 2s hold" }
 }
 
 function Test-TargetSites {
@@ -265,7 +380,8 @@ function Load-Winners {
         $raw = [System.IO.File]::ReadAllText($script:WinnersFile, [System.Text.Encoding]::UTF8)
         if (-not $raw.Trim()) { return @() }
         $data = $raw | ConvertFrom-Json
-        if ($data -is [System.Array]) { return $data } else { return @($data) }
+        $arr = if ($data -is [System.Array]) { $data } else { @($data) }
+        return @($arr | Sort-Object @{ Expression = { if ($_.speedMbps) { [double]$_.speedMbps } else { 0.0 } }; Descending = $true }, @{ Expression = { if ($_.pingMs) { [int]$_.pingMs } else { 99999 } }; Ascending = $true })
     } catch { return @() }
 }
 
@@ -277,6 +393,7 @@ function Save-Winner($entry) {
         $ok = "$($old.location)|$($old.protocol)|$($old.port)".ToLower()
         if ($ok -ne $key -and $list.Count -lt 40) { $list.Add($old) }
     }
-    $json = ConvertTo-Json -InputObject @($list) -Depth 8
+    $sorted = @($list | Sort-Object @{ Expression = { if ($_.speedMbps) { [double]$_.speedMbps } else { 0.0 } }; Descending = $true }, @{ Expression = { if ($_.pingMs) { [int]$_.pingMs } else { 99999 } }; Ascending = $true })
+    $json = ConvertTo-Json -InputObject $sorted -Depth 8
     [System.IO.File]::WriteAllText($script:WinnersFile, $json, [System.Text.Encoding]::UTF8)
 }

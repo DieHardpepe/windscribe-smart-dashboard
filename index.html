@@ -1,222 +1,256 @@
 ﻿<!DOCTYPE html>
-<html lang="en" dir="ltr">
+<html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Windscribe Smart Scanner & Site Checker</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Windscribe Smart Dashboard v1.1</title>
 <style>
   :root {
-    --bg: #0f172a; --card: #1e293b; --card2: #141f35; --border: #334155; --text: #f1f5f9;
-    --muted: #94a3b8; --accent: #38bdf8; --green: #22c55e; --red: #ef4444; --yellow: #f59e0b;
+    --bg: #0b1020; --panel: #131a2e; --panel2: #1a2340; --border: #263256;
+    --text: #e6ecf8; --muted: #8b98b8; --accent: #4f8cff;
+    --ok: #22c55e; --warn: #f59e0b; --bad: #ef4444; --purple: #a855f7;
   }
-  * { box-sizing: border-box; font-family: "Segoe UI", system-ui, sans-serif; }
-  body { margin: 0; background: var(--bg); color: var(--text); padding: 18px; }
-  .wrap { max-width: 1320px; margin: 0 auto; display: grid; gap: 14px; }
-  .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px 18px; }
-  .title h1 { margin: 0; font-size: 19px; }
-  .title small { color: var(--muted); }
-  .status-box { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .pill { padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #0b1220; border: 1px solid var(--border); display: inline-flex; align-items: center; gap: 5px; }
-  .pill.ok { color: var(--green); border-color: rgba(34,197,94,.45); background: rgba(34,197,94,.08); }
-  .pill.bad { color: var(--red); border-color: rgba(239,68,68,.45); background: rgba(239,68,68,.08); }
-  .pill.warn { color: var(--yellow); border-color: rgba(245,158,11,.45); background: rgba(245,158,11,.08); }
-  .grid { display: grid; grid-template-columns: 375px 1fr; gap: 14px; align-items: start; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 16px; }
+  .topbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; margin-bottom: 14px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+  .ver { font-size: 11px; background: #1e2a4a; color: #93c5fd; padding: 2px 7px; border-radius: 99px; border: 1px solid #2e4070; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 99px; font-size: 12px; background: var(--panel2); border: 1px solid var(--border); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .dot.bad { background: var(--bad); }
+  .dot.warn { background: var(--warn); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button { background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px; cursor: pointer; font-size: 13px; font-weight: 500; transition: .15s; }
+  button:hover:not(:disabled) { border-color: var(--accent); background: #202c52; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:hover:not(:disabled) { background: #3b7bff; }
+  button.danger { background: #3a1822; border-color: #7f1d1d; color: #fca5a5; }
+  button.danger:hover:not(:disabled) { background: #521d2b; }
+  button.sm { padding: 4px 9px; font-size: 12px; }
+  .grid { display: grid; grid-template-columns: 360px 1fr; gap: 14px; align-items: start; }
   @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 15px; }
-  h2 { margin: 0 0 10px; font-size: 14px; color: var(--accent); }
-  .mode-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
-  .mode-btn { background: #0f172a; color: var(--muted); border: 1px solid var(--border); border-radius: 9px; padding: 8px 6px; font-size: 12px; font-weight: 600; cursor: pointer; text-align: center; }
-  .mode-btn.active { background: rgba(56,189,248,.14); color: var(--accent); border-color: var(--accent); }
-  .protos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; margin-bottom: 12px; }
-  label.chk { display: flex; align-items: center; gap: 7px; background: #0f172a; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--border); cursor: pointer; font-size: 12.5px; }
-  .row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
-  select, input[type="number"], input[type="text"] {
-    background: #0f172a; color: var(--text); border: 1px solid var(--border);
-    border-radius: 8px; padding: 7px 9px; font-size: 12.5px; width: 100%;
-  }
-  .loc-list { max-height: 210px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; padding: 7px; background: #0f172a; display: grid; gap: 4px; }
-  .loc-item { display: flex; align-items: center; gap: 7px; font-size: 12.5px; cursor: pointer; padding: 4px 6px; border-radius: 6px; }
-  .loc-item:hover { background: #1e293b; }
-  .btn { border: none; border-radius: 9px; padding: 8px 13px; font-weight: 600; font-size: 12.5px; cursor: pointer; color: #0b1220; background: var(--accent); }
-  .btn:disabled { opacity: .45; cursor: not-allowed; }
-  .btn.green { background: var(--green); }
-  .btn.red { background: var(--red); color: #fff; }
-  .btn.ghost { background: #0f172a; color: var(--text); border: 1px solid var(--border); padding: 6px 10px; font-size: 12px; }
-  .btn.ghost.active { border-color: var(--accent); color: var(--accent); background: rgba(56,189,248,.12); }
-  .progress-wrap { background: #0f172a; border: 1px solid var(--border); border-radius: 10px; height: 11px; overflow: hidden; margin: 8px 0; }
-  .progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #22c55e); transition: width .3s; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+  .card h3 { margin: 0 0 10px; font-size: 14px; color: #c7d4f2; display: flex; align-items: center; justify-content: space-between; }
+  .field { margin-bottom: 11px; }
+  .field label.lbl { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+  select, input[type="text"], input[type="number"] { width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; font-size: 13px; outline: none; }
+  select:focus, input:focus { border-color: var(--accent); }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; background: var(--panel2); border: 1px solid var(--border); border-radius: 7px; padding: 5px 8px; font-size: 12px; cursor: pointer; user-select: none; }
+  .chip input { margin: 0; accent-color: var(--accent); }
+  .locs-box { max-height: 210px; overflow-y: auto; background: #0e1426; border: 1px solid var(--border); border-radius: 8px; padding: 6px; display: grid; grid-template-columns: 1fr; gap: 3px; margin-top: 6px; }
+  .loc-item { display: flex; align-items: center; gap: 7px; padding: 4px 6px; border-radius: 6px; font-size: 12.5px; cursor: pointer; }
+  .loc-item:hover { background: var(--panel2); }
+  .prog-bar { height: 8px; background: #0e1426; border-radius: 99px; overflow: hidden; margin: 8px 0; border: 1px solid var(--border); }
+  .prog-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--ok)); transition: width .25s; }
+  .status-line { font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .msg-banner { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #16223d; border: 1px solid #2b3f70; font-size: 12.5px; color: #dbeafe; }
   table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-  th, td { padding: 8px 7px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
-  th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--card); z-index: 2; }
-  .tbl-wrap { max-height: 460px; overflow-y: auto; }
-  .mono { font-family: Consolas, monospace; }
-  .muted { color: var(--muted); font-size: 12px; }
-  .site-badges { display: flex; flex-wrap: wrap; gap: 5px; }
-  .sbadge { padding: 3px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 600; border: 1px solid var(--border); white-space: nowrap; }
-  .sbadge.ok { color: #86efac; background: rgba(34,197,94,.14); border-color: rgba(34,197,94,.4); }
-  .sbadge.warn { color: #fde68a; background: rgba(245,158,11,.14); border-color: rgba(245,158,11,.4); }
-  .sbadge.blocked { color: #fca5a5; background: rgba(239,68,68,.12); border-color: rgba(239,68,68,.35); }
-  .cur-sites-bar { display: none; background: var(--card2); border: 1px solid var(--border); border-radius: 12px; padding: 11px 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
-  .hint { background: rgba(56,189,248,.08); border: 1px solid rgba(56,189,248,.28); border-radius: 9px; padding: 8px 10px; font-size: 12px; color: #bae6fd; margin-bottom: 12px; line-height: 1.5; }
+  th, td { text-align: left; padding: 8px 8px; border-bottom: 1px solid #1e2846; vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .03em; }
+  tr:hover td { background: rgba(79,140,255,.06); }
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 700; letter-spacing: .02em; }
+  .b-ok { background: rgba(34,197,94,.16); color: #4ade80; border: 1px solid rgba(34,197,94,.35); }
+  .b-slow { background: rgba(245,158,11,.16); color: #fbbf24; border: 1px solid rgba(245,158,11,.35); }
+  .b-unstable { background: rgba(168,85,247,.16); color: #d8b4fe; border: 1px solid rgba(168,85,247,.35); }
+  .b-bad { background: rgba(239,68,68,.16); color: #f87171; border: 1px solid rgba(239,68,68,.35); }
+  .b-warn { background: rgba(245,158,11,.15); color: #fcd34d; border: 1px solid rgba(245,158,11,.3); }
+  .spd-fast { color: #4ade80; font-weight: 700; }
+  .spd-mid { color: #fbbf24; font-weight: 700; }
+  .spd-low { color: #f87171; font-weight: 600; }
+  .site-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+  .sub { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .live-box { display: none; margin-bottom: 14px; background: #111b33; border: 1px solid #2b4378; border-radius: 10px; padding: 10px 14px; }
+  .live-box.show { display: block; }
+  .scroll-x { overflow-x: auto; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="header">
-    <div class="title">
-      <h1>Windscribe Smart Scanner &amp; Site Checker</h1>
-      <small>2-stage protocol discovery + live checks for Polymarket, BC.Game, Claude &amp; Gemini</small>
+  <div class="topbar">
+    <div class="brand">
+      Windscribe Smart Dashboard <span class="ver">v1.1.0</span>
     </div>
-    <div class="status-box">
-      <span id="vpnBadge" class="pill">Checking...</span>
-      <span id="ipBadge" class="pill mono">-</span>
-      <button class="btn" id="btnCheckNow" onclick="checkCurrentSites()">Check Sites on Current IP</button>
-      <button class="btn ghost" onclick="refreshStatus()">Refresh</button>
-      <button class="btn red" id="btnDisc" onclick="disconnectVpn()">Disconnect</button>
+    <div class="actions">
+      <span class="pill" id="vpnPill"><span class="dot" id="vpnDot"></span><span id="vpnText">Loading...</span></span>
+      <span class="pill" id="cliPill" title="When idle, windscribe-cli.exe is never called so Windscribe updates won't lock files"><span class="dot ok" id="cliDot"></span><span id="cliText">CLI: Idle (Update-Safe)</span></span>
+      <button class="sm" id="btnRefresh" onclick="refreshStatus()">Refresh Status</button>
+      <button class="sm" id="btnCheckNow" onclick="checkCurrent()">Test Current IP &amp; Speed</button>
+      <button class="sm danger" id="btnDisc" onclick="doDisconnect()">Disconnect</button>
     </div>
   </div>
 
-  <div class="cur-sites-bar" id="curSitesBar">
-    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap">
-      <strong style="font-size:13px; color:var(--accent)">Current Connection Check:</strong>
-      <span class="pill mono" id="curNetMeta">-</span>
-      <div class="site-badges" id="curSiteBadges"></div>
-    </div>
-    <button class="btn ghost" onclick="document.getElementById('curSitesBar').style.display='none'">Close</button>
-  </div>
+  <div id="liveCheckBox" class="live-box"></div>
 
   <div class="grid">
-    <div class="card">
-      <h2>1. Scan Mode</h2>
-      <div class="mode-tabs">
-        <button class="mode-btn active" id="m-smart" onclick="setMode('smart')">Smart 2-Stage</button>
-        <button class="mode-btn" id="m-winners" onclick="setMode('winners')">Saved Winners</button>
-        <button class="mode-btn" id="m-manual" onclick="setMode('manual')">Full Matrix</button>
-      </div>
-      <div class="hint" id="modeHint">
-        Stage 1 discovers a working protocol/port on 1-2 probe cities, then Stage 2 sweeps all remaining cities using only the winning protocol.
-      </div>
+    <div>
+      <div class="card">
+        <h3>Scan Settings</h3>
 
-      <h2>2. Target Sites</h2>
-      <div class="protos">
-        <label class="chk"><input type="checkbox" class="site-chk" value="polymarket" checked/> Polymarket</label>
-        <label class="chk"><input type="checkbox" class="site-chk" value="bcgame" checked/> BC.Game</label>
-        <label class="chk"><input type="checkbox" class="site-chk" value="claude" checked/> Claude</label>
-        <label class="chk"><input type="checkbox" class="site-chk" value="gemini" checked/> Gemini</label>
-      </div>
-      <div class="row">
-        <input type="text" id="customUrl" placeholder="Extra custom domain (optional, e.g. chatgpt.com)" />
-      </div>
+        <div class="field">
+          <label class="lbl">Scan Mode</label>
+          <select id="mode">
+            <option value="smart">Smart 2-Stage (Fastest)</option>
+            <option value="winners">Test Saved Winners (Fastest First)</option>
+            <option value="full">Full Matrix (All Combos)</option>
+          </select>
+        </div>
 
-      <h2>3. Auto-Stop Rule</h2>
-      <div class="row">
-        <select id="stopTarget">
-          <option value="none">Do not stop (scan all selected cities)</option>
-          <option value="any_ok">Stop on first working VPN connection</option>
-          <option value="polymarket">Stop on first IP working for Polymarket</option>
-          <option value="bcgame">Stop on first IP working for BC.Game</option>
-          <option value="claude">Stop on first IP working for Claude</option>
-          <option value="gemini">Stop on first IP working for Gemini</option>
-          <option value="all_sites">Stop on first IP working for ALL checked sites</option>
-        </select>
-      </div>
+        <div class="field">
+          <label class="lbl">Protocols (ordered fastest first)</label>
+          <div class="chips" id="protoChips">
+            <label class="chip"><input type="checkbox" value="wireguard" checked> WireGuard</label>
+            <label class="chip"><input type="checkbox" value="udp" checked> UDP</label>
+            <label class="chip"><input type="checkbox" value="tcp"> TCP</label>
+            <label class="chip"><input type="checkbox" value="ikev2"> IKEv2</label>
+            <label class="chip"><input type="checkbox" value="wstunnel" checked> WStunnel</label>
+            <label class="chip"><input type="checkbox" value="stealth" checked> Stealth</label>
+          </div>
+        </div>
 
-      <div id="protoSection">
-        <h2>4. Protocols &amp; Ports</h2>
-        <div class="protos" id="protoBox"></div>
-        <div class="row">
-          <div style="flex:1">
-            <div class="muted" style="margin-bottom:4px">Ports per protocol</div>
+        <div class="row2 field">
+          <div>
+            <label class="lbl">Port Mode</label>
             <select id="portMode">
-              <option value="default">Default port only (fastest)</option>
-              <option value="top3" selected>First 3 ports (recommended)</option>
-              <option value="all">All available ports</option>
+              <option value="default">Default Port</option>
+              <option value="top3">Top 3 Ports</option>
+              <option value="all">All Ports</option>
             </select>
           </div>
-          <div style="width:95px">
-            <div class="muted" style="margin-bottom:4px">Timeout (s)</div>
-            <input type="number" id="timeoutSec" value="14" min="8" max="40" />
+          <div>
+            <label class="lbl">Connect Timeout (s)</label>
+            <input type="number" id="timeoutSec" value="15" min="6" max="45">
           </div>
         </div>
-      </div>
 
-      <div id="locSection">
-        <h2>5. Locations</h2>
-        <div class="row">
-          <button class="btn ghost" onclick="selectCleanPreset()">Recommended (12 Cities)</button>
-          <button class="btn ghost" onclick="selectAllLocs(true)">All</button>
-          <button class="btn ghost" onclick="selectAllLocs(false)">None</button>
+        <div class="row2 field">
+          <div>
+            <label class="lbl">Min Speed for OK (Mbps)</label>
+            <input type="number" id="minSpeedMbps" value="2.0" min="0" max="500" step="0.5">
+          </div>
+          <div>
+            <label class="lbl">Stability Filter</label>
+            <label class="chip" style="width:100%;height:34px;" title="Checks IP change, 1MB real download, and 2-second hold re-check to catch 1-2s fake greens">
+              <input type="checkbox" id="deepVerify" checked> Deep Verify (Anti-Drop)
+            </label>
+          </div>
         </div>
-        <div class="row">
-          <input type="text" id="locSearch" placeholder="Filter city or country..." oninput="renderLocs()" />
-        </div>
-        <div class="loc-list" id="locList">Loading locations...</div>
-      </div>
 
-      <div class="row" style="margin-top:14px">
-        <button class="btn green" id="btnStart" style="flex:1" onclick="startScan()">Start Scan</button>
-        <button class="btn red" id="btnStop" onclick="stopScan()" disabled>Stop</button>
+        <div class="field">
+          <label class="lbl">Target Sites</label>
+          <div class="chips" id="siteChips">
+            <label class="chip"><input type="checkbox" value="polymarket" checked> Polymarket</label>
+            <label class="chip"><input type="checkbox" value="bcgame"> BC.Game</label>
+            <label class="chip"><input type="checkbox" value="claude" checked> Claude</label>
+            <label class="chip"><input type="checkbox" value="gemini" checked> Gemini</label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="lbl">Custom Domain (optional)</label>
+          <input type="text" id="customUrl" placeholder="e.g. openai.com">
+        </div>
+
+        <div class="field">
+          <label class="lbl">Auto-Stop Rule (only on Verified &ge; Min Speed)</label>
+          <select id="stopTarget">
+            <option value="none">Don't auto-stop (scan all &amp; rank by speed)</option>
+            <option value="any_ok">First Verified Fast VPN</option>
+            <option value="all_sites">All Selected Sites OK</option>
+            <option value="polymarket">Polymarket OK</option>
+            <option value="claude">Claude OK</option>
+            <option value="gemini">Gemini OK</option>
+            <option value="bcgame">BC.Game OK</option>
+            <option value="custom">Custom Domain OK</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label class="lbl" style="display:flex;justify-content:space-between;align-items:center;">
+            <span>Locations (<span id="locCount">0</span> selected)</span>
+            <span>
+              <button class="sm" type="button" onclick="selectLocs('all')">All</button>
+              <button class="sm" type="button" onclick="selectLocs('none')">Clear</button>
+            </span>
+          </label>
+          <input type="text" id="locSearch" placeholder="Filter cities or countries..." oninput="renderLocations()">
+          <div class="locs-box" id="locsBox"></div>
+        </div>
+
+        <div class="row2">
+          <button class="primary" id="btnStart" onclick="startScan()">Start Scan</button>
+          <button class="danger" id="btnStop" onclick="stopScan()" disabled>Stop Scan</button>
+        </div>
       </div>
     </div>
 
-    <div style="display:grid; gap:14px">
+    <div>
       <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px">
-          <h2 style="margin:0">Scan Results &amp; Site Compatibility</h2>
-          <div class="row" style="margin:0; gap:6px" id="filterBar">
-            <button class="btn ghost active" data-f="all" onclick="setFilter('all')">All</button>
-            <button class="btn ghost" data-f="ok" onclick="setFilter('ok')">Working Only</button>
-            <button class="btn ghost" data-f="polymarket" onclick="setFilter('polymarket')">Polymarket ✓</button>
-            <button class="btn ghost" data-f="bcgame" onclick="setFilter('bcgame')">BC.Game ✓</button>
-            <button class="btn ghost" data-f="claude" onclick="setFilter('claude')">Claude ✓</button>
-            <button class="btn ghost" data-f="gemini" onclick="setFilter('gemini')">Gemini ✓</button>
-          </div>
+        <h3>
+          <span>Scan Progress</span>
+          <span style="font-size:12px;color:var(--muted);" id="stageText">Ready</span>
+        </h3>
+        <div class="prog-bar"><div class="prog-fill" id="progFill"></div></div>
+        <div class="status-line">
+          <span id="currentText">Idle</span>
+          <span id="countText">0 / 0</span>
         </div>
+        <div class="msg-banner" id="msgBanner" style="display:none;"></div>
+      </div>
 
-        <div class="progress-wrap"><div class="progress-bar" id="progBar"></div></div>
-        <div class="row" style="margin-bottom:6px">
-          <span class="pill" id="stageText">Ready</span>
-          <span class="pill ok" id="okCount">Working: 0</span>
-          <span class="pill bad" id="failCount">Failed: 0</span>
-        </div>
-        <div class="muted" id="curText" style="margin-bottom:10px; min-height:18px"></div>
-
-        <div class="tbl-wrap">
+      <div class="card">
+        <h3>
+          <span>Scan Results (<span id="resCount">0</span>)</span>
+          <select id="sortMode" style="width:auto;padding:4px 8px;font-size:12px;" onchange="renderResults()">
+            <option value="speed">Sort: Fastest &amp; Verified First</option>
+            <option value="order">Sort: Scan Order</option>
+          </select>
+        </h3>
+        <div class="scroll-x">
           <table>
             <thead>
               <tr>
-                <th>Location / Country</th>
-                <th>Protocol</th>
-                <th>Status / Ping</th>
-                <th>Site Compatibility</th>
+                <th>Status</th>
+                <th>Location</th>
+                <th>Proto</th>
+                <th>Speed</th>
+                <th>Ping</th>
+                <th>Exit IP</th>
+                <th>Sites</th>
                 <th>Action</th>
               </tr>
             </thead>
             <tbody id="resBody">
-              <tr><td colspan="5" class="muted" style="text-align:center; padding:24px">No scan results yet.</td></tr>
+              <tr><td colspan="8" style="color:var(--muted);text-align:center;padding:20px;">No results yet. Click Start Scan.</td></tr>
             </tbody>
           </table>
         </div>
       </div>
 
       <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px">
-          <h2 style="margin:0">Saved Winners History</h2>
-          <button class="btn ghost" onclick="clearWinners()">Clear History</button>
-        </div>
-        <div class="tbl-wrap" style="max-height:220px">
+        <h3>
+          <span>Saved Winners — Fastest First (<span id="winCount">0</span>)</span>
+          <button class="sm danger" onclick="clearWinners()">Clear</button>
+        </h3>
+        <div class="scroll-x">
           <table>
             <thead>
               <tr>
-                <th>Location / Country</th>
-                <th>Protocol</th>
+                <th>Location</th>
+                <th>Proto</th>
+                <th>Speed</th>
                 <th>Ping</th>
-                <th>Working Sites</th>
+                <th>Exit IP</th>
+                <th>Sites</th>
                 <th>Action</th>
               </tr>
             </thead>
             <tbody id="winBody">
-              <tr><td colspan="5" class="muted" style="text-align:center; padding:14px">No saved winners yet.</td></tr>
+              <tr><td colspan="7" style="color:var(--muted);text-align:center;padding:16px;">No saved winners yet.</td></tr>
             </tbody>
           </table>
         </div>
@@ -226,271 +260,312 @@
 </div>
 
 <script>
-const toArr = v => Array.isArray(v) ? v : (v ? [v] : []);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const DEFAULT_PROTOS = ['wireguard', 'wstunnel', 'stealth', 'tcp'];
-const ALL_PROTOS = ['wireguard', 'wstunnel', 'stealth', 'tcp', 'udp', 'ikev2'];
-const CLEAN_CITIES = ['Zurich', 'Vienna', 'Helsinki', 'Stockholm', 'Oslo', 'Dublin', 'Frankfurt', 'Prague', 'Bucharest', 'Tokyo', 'Vancouver', 'Amsterdam'];
-const SITE_LABELS = { polymarket: 'Polymarket', bcgame: 'BC.Game', claude: 'Claude', gemini: 'Gemini', custom: 'Custom' };
-
-let scanMode = 'smart';
-let activeFilter = 'all';
 let allLocations = [];
 let selectedLocs = new Set();
 let lastResults = [];
-let savedWinners = [];
-let isScanning = false;
+let lastWinners = [];
+let pollTimer = null;
+let isRunning = false;
 
-async function api(path, opts) {
-  const res = await fetch(path, opts);
-  return await res.json();
+function toArr(x) { return Array.isArray(x) ? x : (x ? [x] : []); }
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+function setCliState(active) {
+  const dot = document.getElementById('cliDot');
+  const txt = document.getElementById('cliText');
+  if (active) {
+    dot.className = 'dot warn';
+    txt.textContent = 'CLI: Active (Scanning)';
+  } else {
+    dot.className = 'dot ok';
+    txt.textContent = 'CLI: Idle (Update-Safe)';
+  }
 }
 
-function setMode(m) {
-  scanMode = m;
-  ['smart','winners','manual'].forEach(x => document.getElementById('m-'+x).classList.toggle('active', x === m));
-  const hints = {
-    smart: 'Stage 1 discovers a working protocol/port on 1-2 probe cities, then Stage 2 sweeps all remaining cities using only the winning protocol.',
-    winners: 'Quickly re-tests previously saved working servers and checks live status for all selected sites.',
-    manual: 'Tests every combination of selected locations x protocols x ports sequentially.'
-  };
-  document.getElementById('modeHint').textContent = hints[m];
-  document.getElementById('protoSection').style.display = (m === 'winners') ? 'none' : 'block';
-  document.getElementById('locSection').style.display = (m === 'winners') ? 'none' : 'block';
+function renderStatus(st) {
+  const dot = document.getElementById('vpnDot');
+  const txt = document.getElementById('vpnText');
+  if (!st) return;
+  if (st.connected) {
+    dot.className = 'dot ok';
+    txt.textContent = st.connection + (st.ip ? ' (' + st.ip + ')' : '');
+  } else {
+    dot.className = 'dot bad';
+    txt.textContent = st.connection || 'Disconnected';
+  }
 }
 
-function setFilter(f) {
-  activeFilter = f;
-  document.querySelectorAll('#filterBar button').forEach(b => b.classList.toggle('active', b.dataset.f === f));
-  renderTable();
+function getChecked(containerId) {
+  return Array.from(document.querySelectorAll('#' + containerId + ' input:checked')).map(el => el.value);
 }
 
-function renderSiteBadges(sites) {
-  if (!sites || typeof sites !== 'object') return '<span class="muted">-</span>';
-  const keys = Object.keys(sites);
-  if (!keys.length) return '<span class="muted">-</span>';
-  return '<div class="site-badges">' + keys.map(k => {
-    const s = sites[k] || {};
-    const icon = s.status === 'ok' ? '✓' : (s.status === 'warn' ? '!' : '✗');
-    const lbl = SITE_LABELS[k] || k;
-    return `<span class="sbadge ${esc(s.status || 'blocked')}" title="${esc(s.detail || '')}">${esc(lbl)} ${icon}</span>`;
+function renderLocations() {
+  const q = document.getElementById('locSearch').value.trim().toLowerCase();
+  const box = document.getElementById('locsBox');
+  const filtered = allLocations.filter(l => !q || (l.label || '').toLowerCase().includes(q) || (l.key || '').toLowerCase().includes(q));
+  box.innerHTML = filtered.map(l => {
+    const chk = selectedLocs.has(l.key) ? 'checked' : '';
+    return '<label class="loc-item"><input type="checkbox" ' + chk + ' onchange="toggleLoc(\'' + esc(l.key).replace(/'/g,"\\'") + '\', this.checked)"> ' + esc(l.label) + '</label>';
+  }).join('');
+  document.getElementById('locCount').textContent = selectedLocs.size;
+}
+
+function toggleLoc(key, checked) {
+  if (checked) selectedLocs.add(key); else selectedLocs.delete(key);
+  document.getElementById('locCount').textContent = selectedLocs.size;
+}
+
+function selectLocs(mode) {
+  const q = document.getElementById('locSearch').value.trim().toLowerCase();
+  const filtered = allLocations.filter(l => !q || (l.label || '').toLowerCase().includes(q));
+  if (mode === 'all') filtered.forEach(l => selectedLocs.add(l.key));
+  else selectedLocs.clear();
+  renderLocations();
+}
+
+function statusRank(s) {
+  const map = { ok: 0, slow: 1, unstable: 2, ip_leak: 3, no_net: 4, timeout: 5, fail: 6 };
+  return map[s] ?? 9;
+}
+
+function statusBadge(r) {
+  const s = r.status;
+  const note = r.note ? '<span class="sub">' + esc(r.note) + '</span>' : '';
+  if (s === 'ok') return '<span class="badge b-ok">OK</span>' + note;
+  if (s === 'slow') return '<span class="badge b-slow">SLOW</span>' + note;
+  if (s === 'unstable') return '<span class="badge b-unstable">UNSTABLE</span>' + note;
+  if (s === 'ip_leak') return '<span class="badge b-bad">IP LEAK</span>' + note;
+  if (s === 'no_net') return '<span class="badge b-bad">NO NET</span>' + note;
+  if (s === 'timeout') return '<span class="badge b-bad">TIMEOUT</span>' + note;
+  return '<span class="badge b-bad">FAIL</span>' + note;
+}
+
+function speedCell(mbps) {
+  const v = Number(mbps || 0);
+  if (!v) return '<span style="color:var(--muted)">—</span>';
+  const minS = Number(document.getElementById('minSpeedMbps').value || 2);
+  const cls = v >= Math.max(minS, 5) ? 'spd-fast' : (v >= minS ? 'spd-mid' : 'spd-low');
+  return '<span class="' + cls + '">' + v.toFixed(2) + ' Mbps</span>';
+}
+
+function siteBadges(sitesObj) {
+  if (!sitesObj || typeof sitesObj !== 'object') return '<span style="color:var(--muted)">—</span>';
+  const keys = Object.keys(sitesObj);
+  if (!keys.length) return '<span style="color:var(--muted)">—</span>';
+  return '<div class="site-tags">' + keys.map(k => {
+    const it = sitesObj[k] || {};
+    const cls = it.status === 'ok' ? 'b-ok' : (it.status === 'warn' ? 'b-warn' : 'b-bad');
+    return '<span class="badge ' + cls + '" title="' + esc(it.detail || '') + '">' + esc(k) + '</span>';
   }).join('') + '</div>';
 }
 
-function renderProtos(portsMap) {
-  const box = document.getElementById('protoBox');
-  box.innerHTML = ALL_PROTOS.map(p => {
-    const ports = toArr(portsMap[p]);
-    const checked = DEFAULT_PROTOS.includes(p) ? 'checked' : '';
-    const sub = ports.length ? ` (${ports.length})` : '';
-    return `<label class="chk"><input type="checkbox" class="proto-chk" value="${p}" ${checked}/> <span class="mono">${p}</span><span class="muted">${sub}</span></label>`;
-  }).join('');
-}
-
-function renderLocs() {
-  const q = document.getElementById('locSearch').value.trim().toLowerCase();
-  const list = document.getElementById('locList');
-  const filtered = allLocations.filter(l => !q || l.label.toLowerCase().includes(q) || l.key.toLowerCase().includes(q));
-  list.innerHTML = filtered.map(l => {
-    const chk = selectedLocs.has(l.key) ? 'checked' : '';
-    return `<label class="loc-item"><input type="checkbox" ${chk} onchange="toggleLoc('${esc(l.key)}', this.checked)"/> <span>${esc(l.label)}</span></label>`;
-  }).join('') || '<div class="muted">No locations matched.</div>';
-}
-
-function toggleLoc(key, on) { if (on) selectedLocs.add(key); else selectedLocs.delete(key); }
-
-function selectCleanPreset() {
-  selectedLocs.clear();
-  for (const l of allLocations) {
-    if (CLEAN_CITIES.some(c => c.toLowerCase() === l.key.toLowerCase())) selectedLocs.add(l.key);
-  }
-  if (!selectedLocs.size && allLocations.length) selectedLocs.add(allLocations[0].key);
-  renderLocs();
-}
-
-function selectAllLocs(flag) {
-  selectedLocs.clear();
-  if (flag) allLocations.forEach(l => selectedLocs.add(l.key));
-  renderLocs();
-}
-
-function updateStatusUI(st) {
-  if (!st) return;
-  const b = document.getElementById('vpnBadge');
-  const ip = document.getElementById('ipBadge');
-  b.className = 'pill ' + (st.connected ? 'ok' : 'bad');
-  b.textContent = st.connected ? ('Connected: ' + st.connection.replace(/^Connected\s*/i, '')) : (st.connection || 'Disconnected');
-  ip.textContent = st.ip || '-';
-}
-
-function matchesFilter(r) {
-  if (activeFilter === 'all') return true;
-  if (activeFilter === 'ok') return r.status === 'ok';
-  return r.status === 'ok' && r.sites && r.sites[activeFilter] && r.sites[activeFilter].status === 'ok';
-}
-
-function renderTable() {
-  const okNum = lastResults.filter(r => r.status === 'ok').length;
-  document.getElementById('okCount').textContent = 'Working: ' + okNum;
-  document.getElementById('failCount').textContent = 'Failed: ' + (lastResults.length - okNum);
-
-  const rows = lastResults.filter(matchesFilter);
+function renderResults() {
   const tb = document.getElementById('resBody');
-  if (!rows.length) {
-    tb.innerHTML = '<tr><td colspan="5" class="muted" style="text-align:center; padding:20px">No entries match this filter.</td></tr>';
+  document.getElementById('resCount').textContent = lastResults.length;
+  if (!lastResults.length) {
+    tb.innerHTML = '<tr><td colspan="8" style="color:var(--muted);text-align:center;padding:20px;">No results yet. Click Start Scan.</td></tr>';
     return;
   }
+  const sortMode = document.getElementById('sortMode').value;
+  let rows = lastResults.slice();
+  if (sortMode === 'speed') {
+    rows.sort((a, b) => {
+      const ra = statusRank(a.status), rb = statusRank(b.status);
+      if (ra !== rb) return ra - rb;
+      const sa = Number(a.speedMbps || 0), sb = Number(b.speedMbps || 0);
+      if (sb !== sa) return sb - sa;
+      return Number(a.pingMs || 99999) - Number(b.pingMs || 99999);
+    });
+  }
   tb.innerHTML = rows.map(r => {
-    let badge = '<span class="pill bad">Failed</span>';
-    if (r.status === 'ok') badge = `<span class="pill ok">OK ${r.pingMs > 0 ? r.pingMs+'ms' : ''}</span>`;
-    else if (r.status === 'no_net') badge = '<span class="pill warn">No Internet</span>';
-    else if (r.status === 'timeout') badge = '<span class="pill bad">Timeout</span>';
-    const protoPort = r.port ? `${r.protocol}:${r.port}` : `${r.protocol}`;
-    const countryTxt = r.countryCode ? `<div class="muted mono">${esc(r.countryCode)} | ${esc(r.ip || '')}</div>` : `<div class="muted mono">${esc(r.ip || '')}</div>`;
-    const btn = `<button class="btn ghost" ${isScanning ? 'disabled' : ''} onclick="connectOne('${esc(r.location)}','${esc(r.protocol)}','${esc(r.port || '')}')">Connect</button>`;
-    return `<tr>
-      <td><strong>${esc(r.location)}</strong>${countryTxt}</td>
-      <td class="mono">${esc(protoPort)}</td>
-      <td>${badge}</td>
-      <td>${renderSiteBadges(r.sites)}</td>
-      <td>${btn}</td>
-    </tr>`;
+    const pLbl = r.port ? (r.protocol + ':' + r.port) : r.protocol;
+    const ipLbl = (r.ip || '—') + (r.countryCode ? ' (' + r.countryCode + ')' : '');
+    const pingLbl = r.pingMs ? (r.pingMs + ' ms') : '—';
+    return '<tr>'
+      + '<td>' + statusBadge(r) + '</td>'
+      + '<td><strong>' + esc(r.location) + '</strong></td>'
+      + '<td>' + esc(pLbl) + '</td>'
+      + '<td>' + speedCell(r.speedMbps) + '</td>'
+      + '<td>' + esc(pingLbl) + '</td>'
+      + '<td>' + esc(ipLbl) + '</td>'
+      + '<td>' + siteBadges(r.sites) + '</td>'
+      + '<td><button class="sm" onclick="connectOne(\'' + esc(r.location).replace(/'/g,"\\'") + '\',\'' + esc(r.protocol) + '\',\'' + esc(r.port || '') + '\')">Connect</button></td>'
+      + '</tr>';
   }).join('');
 }
 
 function renderWinners() {
   const tb = document.getElementById('winBody');
-  if (!savedWinners.length) {
-    tb.innerHTML = '<tr><td colspan="5" class="muted" style="text-align:center; padding:14px">No saved winners yet.</td></tr>';
+  document.getElementById('winCount').textContent = lastWinners.length;
+  if (!lastWinners.length) {
+    tb.innerHTML = '<tr><td colspan="7" style="color:var(--muted);text-align:center;padding:16px;">No saved winners yet.</td></tr>';
     return;
   }
-  tb.innerHTML = savedWinners.map(w => {
-    const pp = w.port ? `${w.protocol}:${w.port}` : w.protocol;
-    const btn = `<button class="btn ghost" ${isScanning ? 'disabled' : ''} onclick="connectOne('${esc(w.location)}','${esc(w.protocol)}','${esc(w.port || '')}')">Connect</button>`;
-    return `<tr>
-      <td><strong>${esc(w.location)}</strong> <span class="muted mono">${esc(w.countryCode || '')}</span></td>
-      <td class="mono">${esc(pp)}</td>
-      <td class="mono">${w.pingMs ? w.pingMs + ' ms' : '-'}</td>
-      <td>${renderSiteBadges(w.sites)}</td>
-      <td>${btn}</td>
-    </tr>`;
+  const rows = lastWinners.slice().sort((a, b) => Number(b.speedMbps || 0) - Number(a.speedMbps || 0));
+  tb.innerHTML = rows.map(w => {
+    const pLbl = w.port ? (w.protocol + ':' + w.port) : w.protocol;
+    const ipLbl = (w.ip || '—') + (w.countryCode ? ' (' + w.countryCode + ')' : '');
+    const pingLbl = w.pingMs ? (w.pingMs + ' ms') : '—';
+    return '<tr>'
+      + '<td><strong>' + esc(w.location) + '</strong></td>'
+      + '<td>' + esc(pLbl) + '</td>'
+      + '<td>' + speedCell(w.speedMbps) + '</td>'
+      + '<td>' + esc(pingLbl) + '</td>'
+      + '<td>' + esc(ipLbl) + '</td>'
+      + '<td>' + siteBadges(w.sites) + '</td>'
+      + '<td><button class="sm" onclick="connectOne(\'' + esc(w.location).replace(/'/g,"\\'") + '\',\'' + esc(w.protocol) + '\',\'' + esc(w.port || '') + '\')">Connect</button></td>'
+      + '</tr>';
   }).join('');
 }
 
-async function startScan() {
-  const sites = [...document.querySelectorAll('.site-chk:checked')].map(e => e.value);
-  const protocols = [...document.querySelectorAll('.proto-chk:checked')].map(e => e.value);
-  const locations = [...selectedLocs];
-  if (scanMode !== 'winners' && (!protocols.length || !locations.length)) {
-    alert('Select at least one protocol and one location.'); return;
-  }
-  if (scanMode === 'winners' && !savedWinners.length) {
-    alert('No saved winners yet. Run Smart 2-Stage mode first.'); return;
-  }
-  const payload = {
-    mode: scanMode,
-    protocols,
-    locations,
-    sites,
-    customUrl: document.getElementById('customUrl').value.trim(),
-    portMode: document.getElementById('portMode').value,
-    timeoutSec: parseInt(document.getElementById('timeoutSec').value || '14', 10),
-    stopTarget: document.getElementById('stopTarget').value
-  };
-  await api('/api/scan', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
-  pollState();
+function applyState(d) {
+  isRunning = !!d.running;
+  setCliState(isRunning);
+  renderStatus(d.status);
+  document.getElementById('btnStart').disabled = isRunning;
+  document.getElementById('btnStop').disabled = !isRunning;
+  document.getElementById('stageText').textContent = d.stage || 'Ready';
+  document.getElementById('currentText').textContent = d.current || (isRunning ? 'Working...' : 'Idle (no CLI polling)');
+  const total = Number(d.total || 0), done = Number(d.done || 0);
+  document.getElementById('countText').textContent = done + ' / ' + total;
+  const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+  document.getElementById('progFill').style.width = pct + '%';
+
+  const mb = document.getElementById('msgBanner');
+  if (d.lastMsg) { mb.style.display = 'block'; mb.textContent = d.lastMsg; }
+  else { mb.style.display = 'none'; }
+
+  if (d.results !== undefined) { lastResults = toArr(d.results); renderResults(); }
+  if (d.winners !== undefined) { lastWinners = toArr(d.winners); renderWinners(); }
+
+  if (!isRunning) stopPolling();
 }
 
-async function stopScan() { await api('/api/stop', { method: 'POST' }); }
-
-async function disconnectVpn() {
-  document.getElementById('btnDisc').disabled = true;
-  const res = await api('/api/disconnect', { method: 'POST' });
-  updateStatusUI(res.status);
-  document.getElementById('btnDisc').disabled = false;
+function startPolling() {
+  if (pollTimer) return;
+  pollTimer = setInterval(async () => {
+    try {
+      const r = await fetch('/api/state');
+      const d = await r.json();
+      applyState(d);
+    } catch {}
+  }, 1200);
 }
 
-async function refreshStatus() {
-  const res = await api('/api/status');
-  updateStatusUI(res.status);
-}
-
-async function checkCurrentSites() {
-  const btn = document.getElementById('btnCheckNow');
-  btn.disabled = true;
-  btn.textContent = 'Checking...';
-  const sites = [...document.querySelectorAll('.site-chk:checked')].map(e => e.value);
-  const res = await api('/api/check-sites', {
-    method: 'POST',
-    headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({ sites, customUrl: document.getElementById('customUrl').value.trim() })
-  });
-  updateStatusUI(res.status);
-  const bar = document.getElementById('curSitesBar');
-  bar.style.display = 'flex';
-  document.getElementById('curNetMeta').textContent = res.net && res.net.ok
-    ? `${res.net.countryCode || '?'} | ${res.net.ip || '-'} | ${res.net.pingMs} ms`
-    : 'Internet unavailable';
-  document.getElementById('curSiteBadges').innerHTML = renderSiteBadges(res.sites);
-  btn.disabled = false;
-  btn.textContent = 'Check Sites on Current IP';
-}
-
-async function connectOne(location, protocol, port) {
-  document.getElementById('curText').textContent = `Connecting to ${location} (${protocol}${port ? ':'+port : ''})...`;
-  const sites = [...document.querySelectorAll('.site-chk:checked')].map(e => e.value);
-  const res = await api('/api/connect', {
-    method: 'POST',
-    headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({ location, protocol, port, sites, customUrl: document.getElementById('customUrl').value.trim() })
-  });
-  updateStatusUI(res.status);
-  if (res.ok) {
-    document.getElementById('curText').textContent = `Connected! ${res.countryCode || ''} | IP: ${res.ip || '-'} | Ping: ${res.pingMs} ms`;
-    const bar = document.getElementById('curSitesBar');
-    bar.style.display = 'flex';
-    document.getElementById('curNetMeta').textContent = `${res.countryCode || '?'} | ${res.ip || '-'} | ${res.pingMs} ms`;
-    document.getElementById('curSiteBadges').innerHTML = renderSiteBadges(res.sites);
-  } else {
-    document.getElementById('curText').textContent = 'Connection failed or no internet access.';
-  }
-}
-
-async function clearWinners() {
-  await api('/api/winners/clear', { method: 'POST' });
-  savedWinners = [];
-  renderWinners();
-}
-
-async function pollState() {
-  try {
-    const s = await api('/api/state');
-    isScanning = !!s.running;
-    document.getElementById('btnStart').disabled = isScanning;
-    document.getElementById('btnStop').disabled = !isScanning;
-    lastResults = toArr(s.results);
-    savedWinners = toArr(s.winners);
-    updateStatusUI(s.status);
-    const pct = s.total > 0 ? Math.min(100, Math.round((s.done / s.total) * 100)) : 0;
-    document.getElementById('progBar').style.width = pct + '%';
-    document.getElementById('stageText').textContent = s.stage || (s.total > 0 ? `${s.done} / ${s.total}` : 'Ready');
-    document.getElementById('curText').textContent = s.running ? ('Testing: ' + (s.current || '...')) : (s.lastMsg || '');
-    renderTable();
-    renderWinners();
-  } catch (e) {}
+function stopPolling() {
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
 }
 
 async function init() {
-  const data = await api('/api/init');
-  allLocations = toArr(data.locations);
-  savedWinners = toArr(data.winners);
-  renderProtos(data.ports || {});
-  selectCleanPreset();
-  updateStatusUI(data.status);
-  renderWinners();
-  await pollState();
-  setInterval(pollState, 1200);
+  const r = await fetch('/api/init');
+  const d = await r.json();
+  allLocations = toArr(d.locations);
+  allLocations.slice(0, 12).forEach(l => selectedLocs.add(l.key));
+  renderLocations();
+  applyState(d);
+  if (d.running) startPolling();
 }
+
+async function startScan() {
+  const mode = document.getElementById('mode').value;
+  const protos = getChecked('protoChips');
+  const sites = getChecked('siteChips');
+  const locs = Array.from(selectedLocs);
+  if (mode !== 'winners' && (!locs.length || !protos.length)) {
+    alert('Select at least one location and one protocol.');
+    return;
+  }
+  const cfg = {
+    mode,
+    locations: locs,
+    protocols: protos,
+    portMode: document.getElementById('portMode').value,
+    timeoutSec: Number(document.getElementById('timeoutSec').value || 15),
+    minSpeedMbps: Number(document.getElementById('minSpeedMbps').value || 0),
+    deepVerify: document.getElementById('deepVerify').checked,
+    sites,
+    customUrl: document.getElementById('customUrl').value.trim(),
+    stopTarget: document.getElementById('stopTarget').value
+  };
+  await fetch('/api/scan', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(cfg) });
+  isRunning = true;
+  setCliState(true);
+  document.getElementById('btnStart').disabled = true;
+  document.getElementById('btnStop').disabled = false;
+  startPolling();
+}
+
+async function stopScan() {
+  await fetch('/api/stop', { method: 'POST' });
+}
+
+async function refreshStatus() {
+  const btn = document.getElementById('btnRefresh');
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/status?refresh=1');
+    const d = await r.json();
+    renderStatus(d.status);
+  } finally { btn.disabled = false; }
+}
+
+async function doDisconnect() {
+  const btn = document.getElementById('btnDisc');
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/disconnect', { method: 'POST' });
+    const d = await r.json();
+    renderStatus(d.status);
+  } finally { btn.disabled = false; }
+}
+
+async function checkCurrent() {
+  const btn = document.getElementById('btnCheckNow');
+  const box = document.getElementById('liveCheckBox');
+  btn.disabled = true;
+  box.className = 'live-box show';
+  box.innerHTML = 'Testing current exit IP, 1MB download speed, and selected sites...';
+  try {
+    const r = await fetch('/api/check-sites', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ sites: getChecked('siteChips'), customUrl: document.getElementById('customUrl').value.trim() })
+    });
+    const d = await r.json();
+    renderStatus(d.status);
+    const n = d.net || {};
+    const sp = d.speed || {};
+    box.innerHTML = '<strong>Current Connection Check:</strong> '
+      + (n.ok ? ('IP <b>' + esc(n.ip || '—') + '</b> (' + esc(n.countryCode || '?') + ') · Ping <b>' + esc(n.pingMs) + ' ms</b> · Speed ' + speedCell(sp.mbps)) : '<span class="badge b-bad">No Internet</span>')
+      + '<div style="margin-top:6px;">' + siteBadges(d.sites) + '</div>';
+  } catch (e) {
+    box.innerHTML = '<span class="badge b-bad">Error</span> ' + esc(e.message);
+  } finally { btn.disabled = false; }
+}
+
+async function connectOne(loc, proto, port) {
+  const box = document.getElementById('liveCheckBox');
+  box.className = 'live-box show';
+  box.innerHTML = 'Connecting to <b>' + esc(loc) + '</b> (' + esc(proto + (port ? ':' + port : '')) + ') and running speed/site check...';
+  const r = await fetch('/api/connect', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ location: loc, protocol: proto, port, sites: getChecked('siteChips'), customUrl: document.getElementById('customUrl').value.trim() })
+  });
+  const d = await r.json();
+  renderStatus(d.status);
+  box.innerHTML = '<strong>Connected to ' + esc(loc) + ':</strong> '
+    + (d.ok ? ('IP <b>' + esc(d.ip || '—') + '</b> (' + esc(d.countryCode || '?') + ') · Ping <b>' + esc(d.pingMs) + ' ms</b> · Speed ' + speedCell(d.speedMbps)) : '<span class="badge b-bad">Failed or Stalled</span>')
+    + '<div style="margin-top:6px;">' + siteBadges(d.sites) + '</div>';
+}
+
+async function clearWinners() {
+  if (!confirm('Clear all saved winners?')) return;
+  await fetch('/api/winners/clear', { method: 'POST' });
+  lastWinners = [];
+  renderWinners();
+}
+
 init();
 </script>
 </body>
